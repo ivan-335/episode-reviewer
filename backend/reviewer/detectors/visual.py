@@ -150,5 +150,18 @@ def text(ctx) -> list[Candidate]:
     return out
 
 
+def lip_sync(ctx) -> list[Candidate]:
+    out = []
+    for s in ctx["s9_lipsync"]["segments"]:
+        if s["corr"] < settings.lipsync_min_corr or abs(s["lag"]) < settings.lipsync_min_lag or s["corr"] - s["corr0"] < 0.1:
+            continue
+        late = "after" if s["lag"] > 0 else "before"
+        out.append(Candidate(t=s["start"], category="Visual defect", subtype="lip_sync", detector="mouth_xcorr",
+                             score=float(np.clip(0.4 + s["corr"] / 2, 0.4, 0.9)),
+                             claim=f"Lip-sync is off: the voice lands about {abs(s['lag']) * 1000:.0f} ms {late} the mouth movement.",
+                             numbers={"lag_s": s["lag"], "corr": s["corr"]}, shots=[s["shot"]], skip_vlm=True))  # fmt: skip
+    return out
+
+
 def detect(ctx) -> list[Candidate]:
-    return hands(ctx) + face_defects(ctx) + glitches(ctx) + text(ctx)
+    return hands(ctx) + face_defects(ctx) + glitches(ctx) + text(ctx) + lip_sync(ctx)

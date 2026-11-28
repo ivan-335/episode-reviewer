@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="REVIEWER_", env_file=REPO / ".env", extra="ignore")
 
     data_dir: Path = REPO / "data"
+    models_dir: Path = REPO / "data" / "models"  # baked into the container image at build time
     demo_mode: bool = False  # disables /docs, enables rate limit
 
     # --- VLM ---
@@ -56,13 +57,15 @@ class Settings(BaseSettings):
 
     # --- visual ---
     hand_min_px: int = 60
-    hands_per_shot: int = 2
+    hands_per_shot: int = 1
     glitch_z: float = 5.0
     glitch_max_frames: int = 6
     freeze_min_frames: int = 8
     ocr_min_conf: float = 0.6
     ocr_min_area: float = 0.002
     gibberish_ratio: float = 0.5
+    lipsync_min_corr: float = 0.35  # confident mouth↔voice correlation peak…
+    lipsync_min_lag: float = 0.2  # …at an offset at least this large (s)
 
     # --- audio ---
     volume_jump_lu: float = 8.0

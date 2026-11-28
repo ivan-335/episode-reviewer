@@ -111,11 +111,16 @@ def _gemini(text: str, jpgs: list[bytes], schema: dict | None, model: str, syste
 
 
 def unload() -> None:
-    """Ask Ollama to drop the model from VRAM (no-op for other backends / if Ollama is down)."""
+    """Ask Ollama to drop every loaded model from VRAM and wait until it has (no-op if Ollama is down)."""
     if settings.vlm_backend != "ollama":
         return
-    for m in {settings.vlm_model}:
-        try:
-            httpx.post(f"{settings.ollama_url}/api/generate", json={"model": m, "keep_alive": 0}, timeout=30)
-        except httpx.HTTPError:
-            pass
+    try:
+        for _ in range(30):
+            loaded = [m["name"] for m in httpx.get(f"{settings.ollama_url}/api/ps", timeout=10).json().get("models", [])]
+            if not loaded:
+                return
+            for m in loaded:
+                httpx.post(f"{settings.ollama_url}/api/generate", json={"model": m, "keep_alive": 0}, timeout=30)
+            time.sleep(1)
+    except httpx.HTTPError:
+        pass

@@ -19,7 +19,7 @@ MODELS = {
 
 
 def model_path(name: str) -> str:
-    p = settings.data_dir / "models" / "mediapipe" / name
+    p = settings.models_dir / "mediapipe" / name
     if not p.exists():
         p.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(MODELS[name], p)

@@ -17,7 +17,7 @@ NAME, VERSION = "s3_faces", "2"
 def face_app():
     from insightface.app import FaceAnalysis
 
-    app = FaceAnalysis(name="buffalo_l", root=str(settings.data_dir / "models" / "insightface"),
+    app = FaceAnalysis(name="buffalo_l", root=str(settings.models_dir / "insightface"),
                        allowed_modules=["detection", "recognition", "genderage", "landmark_3d_68"],
                        providers=["CUDAExecutionProvider", "CPUExecutionProvider"])  # fmt: skip
     app.prepare(ctx_id=0, det_size=(640, 640))

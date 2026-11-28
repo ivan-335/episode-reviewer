@@ -84,8 +84,8 @@ def serve(host: str = "127.0.0.1", port: int = 8000):
 @eval_app.command("inject")
 def inject(video: Path, seed: int = 0, out_dir: Path = typer.Option(None, "-o"), n: int = 3):
     """Make a defective copy of a clean clip + exact ground truth."""
-    from reviewer.eval import inject as inj
     from reviewer.config import settings
+    from reviewer.eval import inject as inj
 
     out_dir = out_dir or settings.data_dir / "injected"
     v, gt = inj.inject(video, seed, out_dir, n)

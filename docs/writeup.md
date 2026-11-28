@@ -1,0 +1,47 @@
+# Episode Reviewer — how it looks at video (1 page)
+
+## Why "video → VLM + prompt" finds ~20%
+A vision model given a whole episode (a) sees ~1 frame/s at low resolution, so hands, signs and eyes are a few
+pixels; (b) never puts shot A next to shot B, so it cannot *compare* — and most strategist notes are comparisons
+(a face, an outfit, a prop, the light changes across a cut); (c) has no memory of what each character looks
+like; (d) guesses timecodes.
+
+## What this system does instead
+1. **Structure the episode.** Shots (PySceneDetect, with false cuts removed by DINOv2 similarity — AI video
+   repeats frames, which fools cut detectors), speech (faster-whisper + VAD), face tracks per shot → characters
+   (ArcFace embeddings, clustering that forbids two faces in one frame from merging), hands and mouths (MediaPipe),
+   on-screen text (OCR), frame-difference and loudness signals.
+2. **Measure with cheap detectors that output candidates at exact frames + evidence.** Identity drift/split of a
+   character's face across shots, hair/outfit change of the *same character* within a scene (DINOv2 on crops),
+   background colour jump across a same-scene cut, rendering glitches/freezes (duplicate-aware frame diff),
+   garbled text (OCR confidence + dictionary), lip-sync offset (mouth aperture × voice envelope
+   cross-correlation), loudness jumps, dropouts and clicks at cuts.
+3. **Ask a small VLM narrow questions about prepared images**, never about the video: the two frames either side
+   of a cut side by side ("same scene? did an object or the set change?"), grids of hand and face crops ("which
+   tile is malformed?").
+4. **Verify before writing a note.** Each candidate gets a *neutral two-question check* for its type
+   (e.g. "is it the same person in both crops?" → "is the clothing different?"); the claim is never presented
+   as fact, because a small VLM agrees with whatever it is told. Detector score × verifier confidence must pass a
+   threshold; nearby candidates merge; max 25 notes. Timecodes always come from the detector (the frame), not the VLM.
+
+**Cost & speed:** everything runs on one 6 GB consumer GPU (GTX 1660 Super) with `qwen3-vl:4b` via Ollama:
+**$0 per review**, ~__ min for a 90 s episode (__ VLM calls; each image question costs ~12 s on this card). Every
+stage is cached per video, and every VLM call is cached, so re-tuning a threshold re-runs in seconds.
+
+## Results
+| | B0 (whole video → VLM) | This system |
+|---|---|---|
+| Strategist notes found (3 examples) | __% | __% |
+| Precision (notes that match a strategist note) | __% | __% |
+| Median timecode error | __ s | __ s |
+| Injected defects found (6 clips, exact GT) | __% | __% |
+
+## What didn't work
+- Open-ended "list the differences between these two frames" on a 4B VLM: mostly framing/angle noise at 0.9
+  confidence. Narrowing the question to objects/setting and moving faces/hair/outfit to identity-aware detectors fixed most of it.
+- "Here is a claim — is it real?" verification: confirmation bias. Replaced by neutral two-question checks.
+- The 8B VLM: spills to CPU on 6 GB (2× slower) and was *not* a better judge on our cases.
+- Shot detectors on AI video (duplicate frames → 60 "cuts" in 90 s); torso crops picking up the person in front.
+
+## What it still misses
+- __

@@ -1,0 +1,9 @@
+data/
+eval/runs/
+**/node_modules/
+frontend/.next/
+frontend/out/
+backend/.venv/
+**/__pycache__/
+.git/
+.env

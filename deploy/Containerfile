@@ -1,0 +1,28 @@
+# --- stage 1: static frontend ---
+FROM docker.io/library/node:24-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+# --- stage 2: app (CUDA/cuDNN come from the nvidia-* pip wheels; the driver is injected via CDI) ---
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libgl1 libegl1 libgles2 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
+    HF_HOME=/models/hf HF_HUB_OFFLINE=0 \
+    REVIEWER_MODELS_DIR=/models REVIEWER_DATA_DIR=/data REVIEWER_FRONTEND=/app/frontend \
+    REVIEWER_OLLAMA_URL=http://ollama:11434 REVIEWER_DEMO_MODE=true
+WORKDIR /app/backend
+COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY backend/ ./
+RUN uv sync --frozen --no-dev && uv run --no-sync python -m reviewer.warmup
+COPY --from=web /web/out /app/frontend
+RUN useradd -u 10001 -m app && mkdir -p /data && chown app /data
+# models are read-only at runtime; no network needed for them
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HOME=/tmp XDG_CACHE_HOME=/tmp/.cache MPLCONFIGDIR=/tmp
+USER 10001
+EXPOSE 8000
+CMD ["/app/backend/.venv/bin/uvicorn", "reviewer.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

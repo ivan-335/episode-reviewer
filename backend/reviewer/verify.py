@@ -79,6 +79,8 @@ def check(c: Candidate) -> tuple[float, str, str]:
 def verify(ctx, cands: list[Candidate], evidence_dir: Path | None = None) -> list[Issue]:
     kept = []
     for c in merge(cands):
+        if c.score < settings.keep_score:
+            continue  # can't reach the threshold even if the VLM is certain → don't spend a ~12 s call
         conf, desc, sev = check(c)
         final = c.score * conf
         if final >= settings.keep_score:

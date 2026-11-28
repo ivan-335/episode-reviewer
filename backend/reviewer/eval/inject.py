@@ -15,7 +15,7 @@ import numpy as np
 
 from reviewer.media import ffmpeg
 
-DEFECTS = ["lighting", "glitch", "freeze", "volume_jump", "dropout", "audio_cut"]
+DEFECTS = ["lighting", "glitch", "freeze", "volume_jump", "dropout", "audio_cut", "lipsync"]
 GT = {
     "lighting": ("Continuity", "lighting", "minor", "Lighting on the scene jumps (brighter and warmer) at this shot."),
     "glitch": ("Visual defect", "glitch", "critical", "Corrupted frames flash on screen."),
@@ -23,6 +23,7 @@ GT = {
     "volume_jump": ("Audio", "volume_jump", "minor", "This line is much louder than the surrounding dialogue."),
     "dropout": ("Audio", "missing_voice", "critical", "The voice cuts out in the middle of the line."),
     "audio_cut": ("Audio", "abrupt_cut", "minor", "Sound drops out with a click at the cut."),
+    "lipsync": ("Visual defect", "lip_sync", "critical", "The voice is out of sync with the lips on this line."),
 }
 
 
@@ -62,6 +63,12 @@ def plan(shots: list[dict], segs: list[dict], duration: float, rng: random.Rando
                     break
                 g = rng.choice(cands)
                 d = {"kind": kind, "t": g["start"], "t_end": g["end"], "db": 9.0}
+            elif kind == "lipsync":
+                cands = [g for g in segs if g["end"] - g["start"] >= 2.0]
+                if not cands:
+                    break
+                g = rng.choice(cands)
+                d = {"kind": kind, "t": g["start"], "t_end": g["end"], "shift": rng.uniform(0.3, 0.45)}
             elif kind == "dropout":
                 cands = [g for g in segs if g["end"] - g["start"] >= 2.0]
                 if not cands:
@@ -73,7 +80,7 @@ def plan(shots: list[dict], segs: list[dict], duration: float, rng: random.Rando
                 if not cuts:
                     break
                 d = {"kind": kind, "t": rng.choice(cuts)}
-            if free(d["t"]) and (kind in ("lighting", "audio_cut", "volume_jump") or away_from_cuts(d["t"])):
+            if free(d["t"]) and (kind in ("lighting", "audio_cut", "volume_jump", "lipsync") or away_from_cuts(d["t"])):
                 taken.append(d["t"])
                 out.append(d)
                 break
@@ -116,6 +123,11 @@ def inject(video: Path, seed: int, out_dir: Path, n: int = 3) -> tuple[Path, Pat
             audio[a:b] *= 10 ** (d["db"] / 20)
         elif d["kind"] == "dropout":
             audio[a:b] = 0
+        elif d["kind"] == "lipsync":  # this line's audio arrives `shift` s late
+            k = int(d["shift"] * rate)
+            seg = audio[a:b].copy()
+            audio[a : a + k] = 0
+            audio[a + k : b] = seg[: b - a - k]
         elif d["kind"] == "audio_cut":
             k = int(0.08 * rate)
             audio[a - k // 2 : a + k // 2] = 0

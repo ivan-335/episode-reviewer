@@ -45,11 +45,20 @@ def file_sha(path: Path) -> str:
 
 def stages():
     from reviewer.stages import (
-        s0_normalize, s1_shots, s2_speech, s3_faces, s4_landmarks, s5_appearance, s6_signals, s7_ocr,
+        s0_normalize,
+        s1_shots,
+        s2_speech,
+        s3_faces,
+        s4_landmarks,
+        s5_appearance,
+        s6_signals,
+        s7_ocr,
         s8_pairs,
+        s9_lipsync,
     )  # fmt: skip
 
-    return [s0_normalize, s1_shots, s2_speech, s3_faces, s4_landmarks, s5_appearance, s6_signals, s7_ocr, s8_pairs]
+    return [s0_normalize, s1_shots, s2_speech, s3_faces, s4_landmarks, s5_appearance, s6_signals, s7_ocr, s8_pairs,
+            s9_lipsync]  # fmt: skip
 
 
 def run_stages(src: Path, until: str | None = None, no_cache: set[str] | frozenset[str] = frozenset(),
@@ -136,6 +145,7 @@ def review(src: Path, progress: Progress | None = None, evidence_dir: Path | Non
     client.unload()
     return {
         "sha": ctx.sha,
+        "video": str(ctx.video),
         "duration": ctx["s0_normalize"]["duration"],
         "issues": [i.model_dump() for i in issues],
         "candidates": len(cands),
