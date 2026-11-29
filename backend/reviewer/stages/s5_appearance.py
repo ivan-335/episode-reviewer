@@ -8,7 +8,7 @@ import numpy as np
 from reviewer.media.dino import embedder
 from reviewer.media.images import crop
 
-NAME, VERSION = "s5_appearance", "2"
+NAME, VERSION = "s5_appearance", "3"
 
 
 def hair_box(b):
@@ -43,12 +43,19 @@ def run(ctx, out):
     tracks = ctx["s3_faces"]["tracks"]
     frames_dir = ctx.dirs["s0_normalize"] / "frames"
 
-    hair, torso = [], []
+    hair, torso, skin = [], [], []
     for tr in tracks:
         f = faces[tr["best_face"]]
         img = cv2.imread(str(frames_dir / f"{f['frame']:05d}.jpg"))
         hair.append(crop(img, hair_box(f["bbox"])))
         torso.append(crop(img, torso_box(f["bbox"])))
+        x1, y1, x2, y2 = f["bbox"]
+        w, h = x2 - x1, y2 - y1
+        c = crop(img, [x1 + 0.3 * w, y1 + 0.35 * h, x2 - 0.3 * w, y2 - 0.2 * h])  # cheeks/nose: skin, little hair
+        lab = cv2.cvtColor(c, cv2.COLOR_BGR2LAB).reshape(-1, 3).astype(np.float32)
+        lab[:, 0] *= 100 / 255
+        lab[:, 1:] -= 128
+        skin.append([round(float(v), 2) for v in np.median(lab, 0)])
     embed = embedder()
     np.save(out / "hair.npy", embed(hair))
     np.save(out / "torso.npy", embed(torso))
@@ -70,4 +77,4 @@ def run(ctx, out):
             img = cv2.imread(str(frames_dir / f"{fi:05d}.jpg"))
             row[name] = bg_lab(img, by_frame.get(fi, []))
         edges.append(row)
-    return {"edges": edges}
+    return {"edges": edges, "skin": skin}  # skin[i] = median Lab of track i's face centre

@@ -2,6 +2,7 @@
 
 import re
 
+import cv2
 import numpy as np
 from wordfreq import zipf_frequency
 
@@ -57,7 +58,7 @@ def hands(ctx) -> list[Candidate]:
 def face_defects(ctx) -> list[Candidate]:
     F = faces(ctx)
     items = [F[tr["worst_face"]] for tr in ctx["s3_faces"]["tracks"] if len(tr["faces"]) >= 2]
-    items = [f for f in items if f["bbox"][2] - f["bbox"][0] >= 64]
+    items = [f for f in items if f["bbox"][2] - f["bbox"][0] >= 64 and f["score"] < settings.face_check_max_score]
     crops = [full_crop(ctx, f["t"], f["bbox"], 0.25) for f in items]
     out = []
     for f, v in grid_check(ctx, items, crops, "faces_grid", "faces"):
@@ -88,15 +89,19 @@ def glitches(ctx) -> list[Candidate]:
         idx = np.where(x >= 0.5)[0]  # non-duplicate transitions
         if len(idx) >= 8:
             v = x[idx]
-            base = np.array([np.median(v[max(0, k - 8) : k + 9]) for k in range(len(v))])
+            # baseline from neighbours *outside* ±3 transitions, so a multi-frame glitch can't raise its own baseline
+            base = np.array([np.median(np.concatenate([v[max(0, k - 10) : max(0, k - 3)], v[k + 4 : k + 11]]) if len(v) > 8 else v)
+                             for k in range(len(v))])  # fmt: skip
             spread = 1.4826 * float(np.median(np.abs(v - np.median(v)))) + 0.5
             z = (v - base) / spread
-            flag = (z > settings.glitch_z) & (v > 3 * (base + 1)) & (v > 6)
+            flag = (z > settings.glitch_z) & (v > 2.2 * (base + 1)) & (v > 6)
             for r0, r1 in runs(flag):
                 if r1 - r0 > settings.glitch_max_frames:
                     continue
-                fi = a + int(idx[r0]) + 1  # mad[i] compares frame i and i+1 → frame i+1 is the odd one
-                strip = [images.grab(ctx.video, (fi + k) / fps) for k in (-1, 0, 1)]
+                f0, f1 = a + int(idx[r0]), a + int(idx[r1 - 1]) + 1  # first/last frame of the odd run
+                fi = f0 + 1
+                strip = [images.grab(ctx.video, (f0 - 1) / fps), images.grab(ctx.video, fi / fps),
+                         images.grab(ctx.video, (f1 + 2) / fps)]  # clean frames before/after the whole run
                 img = images.save(images.tile_row(strip, ["before", "suspect", "after"], height=480),
                                   ev_dir(ctx) / f"glitch_{fi}.jpg")  # fmt: skip
                 zmax = float(z[r0:r1].max())
@@ -108,8 +113,8 @@ def glitches(ctx) -> list[Candidate]:
         if moving > 1.0:  # the shot is moving overall → a long run of identical frames is a freeze
             for r0, r1 in runs(x < 0.25):
                 n = int(r1 - r0)
-                if n < settings.freeze_min_frames:
-                    continue
+                if n < settings.freeze_min_frames or r0 < 0.5 * fps or len(x) - r1 < 0.5 * fps:
+                    continue  # holds at the start/end of a shot are normal editing
                 out.append(Candidate(t=(a + r0) / fps, category="Visual defect", subtype="glitch", detector="freeze",
                                      score=float(np.clip(0.5 + n / 40, 0.5, 0.95)),
                                      claim=f"The picture freezes for {n / fps:.1f}s in the middle of a moving shot.",
@@ -130,10 +135,22 @@ def text(ctx) -> list[Candidate]:
     # captions = text in the lower part of the frame that recurs in many seconds → compared to speech, not judged here
     low = [i for i in items if i["y"] > 0.62]
     caption_like = len({i["frame"] for i in low}) >= 0.3 * max(1, len({i["frame"] for i in items}))
+    words = [(w["start"], w["end"], re.sub(r"\W", "", w["w"].lower())) for s in ctx["s2_speech"]["segments"] for w in s["words"]]
+
+    def spoken(it) -> bool:  # burned-in subtitle: most of its words are being said within ±3 s
+        toks = [re.sub(r"\W", "", t.lower()) for t in it["text"].split()]
+        toks = [t for t in toks if len(t) >= 3]
+        near = {w for a, b, w in words if a - 3 <= it["t"] <= b + 3}
+        return bool(toks) and sum(t in near for t in toks) / len(toks) >= 0.5
+
     best: dict[int, tuple[float, dict]] = {}
     for it in items:
+        if spoken(it):
+            continue
         if it["area"] < settings.ocr_min_area or (caption_like and it["y"] > 0.62):
             continue
+        if sum(ch.isalpha() for ch in it["text"]) < 3:
+            continue  # OCR "text" in textures, eyes, patterns
         g = gibberish(it["text"], lang)
         bad = max(g, 1 - it["conf"] if it["conf"] < settings.ocr_min_conf else 0)
         if bad >= settings.gibberish_ratio or it["conf"] < settings.ocr_min_conf:
@@ -141,7 +158,9 @@ def text(ctx) -> list[Candidate]:
                 best[it["shot"]] = (bad, it | {"gib": g})
     out = []
     for bad, it in best.values():
-        img = images.save(full_crop(ctx, it["t"], it["bbox"], 0.4), ev_dir(ctx) / f"text_{it['frame']}.jpg")
+        c = full_crop(ctx, it["t"], it["bbox"], 0.6)
+        c = cv2.resize(c, None, fx=max(1.0, 480 / c.shape[1]), fy=max(1.0, 480 / c.shape[1]), interpolation=cv2.INTER_CUBIC)
+        img = images.save(c, ev_dir(ctx) / f"text_{it['frame']}.jpg")  # upscaled: the VLM can't judge 200-px text
         out.append(Candidate(t=it["t"], category="Visual defect", subtype="text", detector="ocr",
                              score=float(np.clip(0.3 + bad / 2, 0.3, 0.8)),
                              claim=f"On-screen text is garbled or illegible (OCR read: \"{it['text'][:40]}\").",
@@ -153,7 +172,8 @@ def text(ctx) -> list[Candidate]:
 def lip_sync(ctx) -> list[Candidate]:
     out = []
     for s in ctx["s9_lipsync"]["segments"]:
-        if s["corr"] < settings.lipsync_min_corr or abs(s["lag"]) < settings.lipsync_min_lag or s["corr"] - s["corr0"] < 0.1:
+        if (s["corr"] < settings.lipsync_min_corr or abs(s["lag"]) < settings.lipsync_min_lag or s["corr"] - s["corr0"] < 0.1
+                or s["end"] - s["start"] < 2.5):  # short lines give chance correlations (narration over a silent face)
             continue
         late = "after" if s["lag"] > 0 else "before"
         out.append(Candidate(t=s["start"], category="Visual defect", subtype="lip_sync", detector="mouth_xcorr",

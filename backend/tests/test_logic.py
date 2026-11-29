@@ -17,7 +17,7 @@ def test_merge_same_category_within_window():
     out = merge([cand(10.0, det="a", score=0.4, imgs=["x"]), cand(10.6, det="b", score=0.7, imgs=["y"]),
                  cand(10.5, cat="Audio", sub="volume_jump", det="c"), cand(20, det="d")])  # fmt: skip
     vis = [c for c in out if c.category == "Visual defect"]
-    assert len(vis) == 2 and len(out) == 3
+    assert len(vis) == 2 and len(out) == 3  # different subtypes are not merged (see merge docstring)
     m = vis[0]
     assert m.detector == "b+a" and m.images == ["y", "x"] and m.t == 10.0 and abs(m.score - 0.76) < 1e-9
 

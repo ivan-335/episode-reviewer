@@ -26,6 +26,10 @@ def detect(ctx) -> list[Candidate]:
     shots = ctx["s1_shots"]["shots"]
     out: list[Candidate] = []
     reliable = {i for i, tr in enumerate(tracks) if tr["frontal"] >= 2}  # profile / 1-frame tracks → no identity calls
+    gender = {i: round(float(np.mean([F[k]["gender"] for k in tr["faces"]]))) for i, tr in enumerate(tracks)}
+
+    def plausible_same(i: int, j: int) -> bool:  # a man and a woman, or 20 vs 50, are two characters, not a face swap
+        return gender[i] == gender[j] and abs(tracks[i]["age"] - tracks[j]["age"]) < 15
 
     # 1. split: a small cluster that looks "almost" like a main character, appears near them, never with them
     C = np.array([c["centroid"] for c in chars], np.float32)
@@ -43,18 +47,24 @@ def detect(ctx) -> list[Candidate]:
                 ty = tracks[i]
                 if i not in reliable:
                     continue
-                near = [j for j in x["tracks"] if j in reliable and abs(tracks[j]["shot"] - ty["shot"]) <= 2
+                near = [j for j in x["tracks"] if j in reliable and plausible_same(i, j) and abs(tracks[j]["shot"] - ty["shot"]) <= 2
                         and scene_of(ctx, tracks[j]["shot"]) == scene_of(ctx, ty["shot"])]  # fmt: skip
-                if not near:
-                    continue
+                cross = not near
+                if cross:
+                    # across scenes (e.g. a montage) only in the upper band: different real people rarely score > 0.25
+                    if sim < settings.gray_band_cross_scene:
+                        continue
+                    near = [j for j in x["tracks"] if j in reliable and plausible_same(i, j)]
+                    if not near:
+                        continue
                 j = min(near, key=lambda j: abs(tracks[j]["shot"] - ty["shot"]))
                 fa, fb = F[tracks[j]["best_face"]], F[ty["best_face"]]
                 if fa["t"] > fb["t"]:
                     fa, fb = fb, fa
-                t = shots[max(tracks[j]["shot"], ty["shot"])]["start"]
+                t = shots[ty["shot"]]["start"]  # where the odd face appears
                 out.append(Candidate(
                     t=t, category="Character consistency", subtype="face", detector="face_split",
-                    score=float(np.clip((settings.gray_band[1] + 0.1 - sim) / 0.4, 0.3, 0.9)),
+                    score=float(np.clip((settings.gray_band[1] + 0.1 - sim) / 0.4, 0.3, 0.9)) * (0.8 if cross else 1.0),
                     claim="The same character's face looks like a different person between these shots.",
                     images=[face_pair(ctx, fa, fb, f"split_{x['id']}_{i}.jpg")], numbers={"face_sim": round(sim, 3)},
                     shots=sorted({tracks[j]["shot"], ty["shot"]})))  # fmt: skip

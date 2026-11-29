@@ -28,7 +28,7 @@ def review(src):
     sheets = [images.grid(frames[k : k + 9], [f"{k + j}s" for j in range(len(frames[k : k + 9]))], tile=320)
               for k in range(0, len(frames), 9)]  # fmt: skip
     transcript = " ".join(f"[{s['start']:.0f}s] {s['text']}" for s in ctx["s2_speech"]["segments"])
-    r = client.ask(client.prompt("baseline", transcript=transcript or "(none)"), sheets, SCHEMA, num_ctx=32768)
+    r = client.ask(client.prompt("baseline", transcript=transcript or "(none)"), sheets, SCHEMA, num_ctx=16384)  # 32k doesn't fit next to the model in 6 GB
     issues = []
     for n, it in enumerate(sorted(r.get("issues", []), key=lambda i: i.get("t", 0))):
         issues.append({"id": f"b{n + 1:02d}", "timecode": float(it.get("t", 0)), "category": it.get("category", "Visual defect"),

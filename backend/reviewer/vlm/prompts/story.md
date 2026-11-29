@@ -13,4 +13,4 @@ Check only these three things and report a note ONLY if there is a clear, action
 - cliffhanger: the last 5 seconds do not raise an open question, threat or reversal.
 Most episodes have 0 or 1 story notes. Do not invent problems. Use timecodes from the lists above.
 
-Answer JSON: {"notes": [{"subtype": "hook|pacing|cliffhanger", "t": seconds, "note": "<one sentence>", "confidence": 0.0-1.0}]}
+Answer JSON: {"notes": [{"subtype": "hook|pacing|cliffhanger", "t": seconds, "t_end": seconds, "note": "<one sentence>", "confidence": 0.0-1.0}]}

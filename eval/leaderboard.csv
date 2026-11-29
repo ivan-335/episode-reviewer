@@ -1,0 +1,20 @@
+date,sha,tag,set,system,recall,precision,f1,median_dt,sec_per_ep,model,per_category_recall
+2026-11-28 20:49,04bcf66,v1-injected,injected,ours,0.17,0.09,0.11,0.00,588.2,qwen3-vl:4b-instruct,Audio=2/8; Continuity=0/6; Visual defect=1/4
+2026-11-28 21:24,04bcf66,v2-injected-fixes,injected,ours,0.56,0.45,0.50,0.00,251.5,qwen3-vl:4b-instruct,Audio=8/8; Continuity=0/6; Visual defect=2/4
+2026-11-28 21:38,04bcf66,v2-own-ai1,gt,ours,0.14,0.33,0.20,0.00,883.3,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:03,04bcf66,v3-close-ups-skin-light,injected,ours,0.56,0.40,0.47,0.00,183.8,qwen3-vl:4b-instruct,Audio=8/8; Continuity=0/6; Visual defect=2/4
+2026-11-28 22:06,04bcf66,v3-own-ai1,gt,ours,0.14,0.33,0.20,0.00,218.3,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:13,04bcf66,v4-merge-by-subtype,injected,ours,0.67,0.44,0.53,0.00,49.6,qwen3-vl:4b-instruct,Audio=8/8; Continuity=2/6; Visual defect=2/4
+2026-11-28 22:14,04bcf66,v4-own-ai1,gt,ours,0.14,0.14,0.14,0.00,66.6,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:15,04bcf66,v5-precision,injected,ours,0.72,0.41,0.52,0.00,3.0,qwen3-vl:4b-instruct,Audio=8/8; Continuity=3/6; Visual defect=2/4
+2026-11-28 22:16,04bcf66,v5-own-ai1,gt,ours,0.14,0.25,0.18,0.00,5.7,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:16,04bcf66,v6-light-lipsync,injected,ours,0.72,0.42,0.53,0.00,3.1,qwen3-vl:4b-instruct,Audio=8/8; Continuity=3/6; Visual defect=2/4
+2026-11-28 22:16,04bcf66,v6-own-ai1,gt,ours,0.14,1.00,0.25,0.00,5.7,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:21,04bcf66,v7-split-cross-scene,injected,ours,0.72,0.30,0.43,0.00,40.8,qwen3-vl:4b-instruct,Audio=8/8; Continuity=3/6; Visual defect=2/4
+2026-11-28 22:22,04bcf66,v7-own-ai1,gt,ours,0.29,0.67,0.40,0.00,66.1,qwen3-vl:4b-instruct,Character consistency=1/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:26,04bcf66,v8-split-gender,injected,ours,0.72,0.32,0.44,0.00,30.3,qwen3-vl:4b-instruct,Audio=8/8; Continuity=3/6; Visual defect=2/4
+2026-11-28 22:27,04bcf66,v8-own-ai1,gt,ours,0.29,0.50,0.36,0.00,54.6,qwen3-vl:4b-instruct,Character consistency=1/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:27,04bcf66,v9-no-cross-scene,injected,ours,0.72,0.42,0.53,0.00,3.0,qwen3-vl:4b-instruct,Audio=8/8; Continuity=3/6; Visual defect=2/4
+2026-11-28 22:27,04bcf66,v9-own-ai1,gt,ours,0.14,1.00,0.25,0.00,5.7,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=0/2; Story=1/1; Visual defect=0/2
+2026-11-28 22:37,04bcf66,b0-own-ai1,gt,B0,0.14,0.09,0.11,0.50,135.9,qwen3-vl:4b-instruct,Character consistency=0/2; Continuity=1/2; Story=0/1; Visual defect=0/2
+2026-11-28 22:46,04bcf66,b0-injected,injected,B0,0.00,0.00,0.00,–,87.9,qwen3-vl:4b-instruct,Audio=0/8; Continuity=0/6; Visual defect=0/4

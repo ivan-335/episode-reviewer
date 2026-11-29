@@ -39,7 +39,11 @@ def run(gt_dir: Path | None, tag: str, only: str | None = None, baseline_mode: b
         gt = json.loads(f.read_text())
         t0 = time.perf_counter()
         calls0 = client.stats["calls"]
-        res = (baseline.review if baseline_mode else pipeline.review)(Path(gt["video"]))
+        try:
+            res = (baseline.review if baseline_mode else pipeline.review)(Path(gt["video"]))
+        except Exception as e:  # noqa: BLE001 — one broken episode shouldn't lose the whole run; it scores 0 preds
+            print(f"{gt['episode']}: FAILED {e!r}")
+            res = {"issues": [], "timing": {"error": str(e)[:200]}}
         secs = time.perf_counter() - t0
         preds, notes = res["issues"], gt["notes"]
         pairs = match(preds, notes)

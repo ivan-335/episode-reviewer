@@ -1,7 +1,7 @@
 ## face
-The panels show a face before and after a cut, from the same scene.
-q1: Do both panels show a clearly visible face (not hidden, not extreme profile)?
-q2: Does it look like a DIFFERENT person (different facial structure/identity), not just a different expression or angle?
+The panels show a face in two shots of the same episode. A detector suspects it is the SAME character whose face was rendered differently.
+q1: Could both panels plausibly be the same character — same gender, similar age, similar hair colour and style? (If they are obviously two different characters, answer false.)
+q2: Even so, do the facial features themselves differ (face shape, nose, eyes, jaw) beyond what expression, angle or lighting explain?
 
 ## age
 The panels show a face before and after a cut, from the same scene.
@@ -29,9 +29,9 @@ q1: Is the same piece of set/background visible in BOTH panels A and B (not just
 q2: Has that same piece of set clearly changed between A and B?
 
 ## lighting
-Claim from a detector: "{claim}"
-q1: Do panels A and B show the same place at the same moment (same scene)?
-q2: Does the light colour or direction on that place change clearly and unnaturally across the cut?
+The panels show the same place or the same person just before and just after a cut. Claim from a detector: "{claim}"
+q1: Do the two panels show the same place or the same person in what looks like the same moment of the story?
+q2: Is the brightness or colour of the light clearly different between the panels (e.g. one warm/bright, the other cool/dim), more than a camera angle would explain?
 
 ## time_of_day
 Claim from a detector: "{claim}"

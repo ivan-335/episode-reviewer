@@ -30,10 +30,12 @@ MINOR = {"lighting", "text", "hook", "pacing", "cliffhanger", "abrupt_cut"}
 
 
 def merge(cands: list[Candidate]) -> list[Candidate]:
-    """Same category within merge_window → one candidate (highest score wins, evidence unioned)."""
+    """Same category+subtype within merge_window → one candidate (highest score wins, evidence unioned).
+    Different subtypes stay separate until after verification: merging first would let a rejected claim
+    (e.g. a VLM 'location' guess) sink a true one at the same cut (e.g. a measured lighting jump)."""
     out: list[Candidate] = []
     for c in sorted(cands, key=lambda c: c.t):
-        prev = next((p for p in reversed(out) if p.category == c.category
+        prev = next((p for p in reversed(out) if p.category == c.category and p.subtype == c.subtype
                      and abs(p.t - c.t) <= settings.merge_window), None)  # fmt: skip
         if prev is None:
             out.append(c.model_copy(deep=True))
@@ -85,7 +87,13 @@ def verify(ctx, cands: list[Candidate], evidence_dir: Path | None = None) -> lis
         final = c.score * conf
         if final >= settings.keep_score:
             kept.append((final, c, desc, sev))
-    kept = sorted(kept, key=lambda k: -k[0])[: settings.max_issues]
+    # after verification: one note per category per merge window (best verified one wins)
+    kept.sort(key=lambda k: -k[0])
+    deduped: list = []
+    for k in kept:
+        if not any(d[1].category == k[1].category and abs(d[1].t - k[1].t) <= settings.merge_window for d in deduped):
+            deduped.append(k)
+    kept = deduped[: settings.max_issues]
     issues = []
     for n, (final, c, desc, sev) in enumerate(sorted(kept, key=lambda k: k[1].t)):
         iid = f"i{n + 1:02d}"

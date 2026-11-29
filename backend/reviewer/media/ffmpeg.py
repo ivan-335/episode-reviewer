@@ -63,7 +63,8 @@ def extract_frames(src: Path, out_dir: Path, fps: float, short_side: int) -> int
     """Frame i is at t = i / fps. Returns frame count."""
     out_dir.mkdir(parents=True, exist_ok=True)
     scale = f"scale='if(gt(iw,ih),-2,{short_side})':'if(gt(iw,ih),{short_side},-2)'"
-    run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", f"fps={fps}:round=down,{scale}",
+    # round=up → frame i is exactly t = i/fps (round=down is one frame late)
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(src), "-vf", f"fps={fps}:round=up,{scale}",
          "-q:v", "3", "-start_number", "0", str(out_dir / "%05d.jpg")])  # fmt: skip
     return len(list(out_dir.glob("*.jpg")))
 

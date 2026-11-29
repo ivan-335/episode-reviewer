@@ -1,0 +1,78 @@
+# docker compose up -d --build          → http://127.0.0.1:8000 (first run: builds the image + downloads the 3.3 GB model)
+# docker compose --profile tunnel up -d  → + Cloudflare Tunnel (needs TUNNEL_TOKEN in .env)
+# Works the same with `podman compose`. Needs an NVIDIA GPU exposed via CDI (nvidia-container-toolkit), see README.
+name: reviewer
+
+services:
+  app:
+    build: { context: ., dockerfile: deploy/Containerfile }
+    image: localhost/episode-reviewer:latest
+    depends_on:
+      ollama-pull: { condition: service_completed_successfully }   # model is there before the first review
+    devices: ["nvidia.com/gpu=all"]          # CDI (nvidia-container-toolkit)
+    volumes: ["jobs:/data:Z"]          # :Z = SELinux relabel (Podman/Fedora); Compose warns about it on named volumes, harmless
+    read_only: true
+    tmpfs: ["/tmp:size=2g"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 20g
+    networks: [internal]
+    environment:
+      REVIEWER_VLM_BACKEND: ${REVIEWER_VLM_BACKEND:-ollama}
+      REVIEWER_GEMINI_API_KEY: ${REVIEWER_GEMINI_API_KEY:-}
+    restart: unless-stopped
+
+  gateway:                                    # publishes 127.0.0.1:8000 → app:8000. Docker does not publish ports of a
+    image: docker.io/alpine/socat:1.8.1.3     # container that is only on an internal network, and app must stay internal
+    command: ["tcp-listen:8000,fork,reuseaddr", "tcp-connect:app:8000"]
+    depends_on: [app]
+    ports: ["127.0.0.1:8000:8000"]            # local only; the tunnel reaches app:8000 internally
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal, edge]
+    restart: unless-stopped
+
+  ollama:
+    image: docker.io/ollama/ollama:0.32.0     # = host Ollama the eval was measured on; VLM answers change across versions
+    devices: ["nvidia.com/gpu=all"]
+    volumes: ["ollama:/root/.ollama:Z"]
+    environment: { OLLAMA_HOST: "0.0.0.0", OLLAMA_KEEP_ALIVE: "10m" }
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal, egress]              # egress only to pull the model once; no published port
+    healthcheck: { test: ["CMD", "ollama", "list"], interval: 3s, timeout: 5s, retries: 40 }
+    restart: unless-stopped
+
+  ollama-pull:                                # one-off: downloads the model (no-op if already in the volume), then exits
+    image: docker.io/ollama/ollama:0.32.0
+    entrypoint: ["ollama", "pull", "qwen3-vl:4b-instruct"]
+    environment: { OLLAMA_HOST: "http://ollama:11434" }
+    depends_on:
+      ollama: { condition: service_healthy }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal]
+    restart: "no"
+
+  cloudflared:
+    profiles: [tunnel]
+    image: docker.io/cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}   # set TUNNEL_TOKEN in .env (only the tunnel profile uses it)
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal, egress]
+    restart: unless-stopped
+
+volumes:
+  jobs: {}
+  ollama: {}
+
+networks:
+  internal: { internal: true }                # app has no internet access at all
+  egress: {}
+  edge: {}                                    # gateway only: Docker publishes ports via a non-internal network

@@ -3,7 +3,7 @@
 from reviewer.config import settings
 from reviewer.media import ffmpeg
 
-NAME, VERSION = "s0_normalize", "1"
+NAME, VERSION = "s0_normalize", "2"
 
 
 def validate(info: dict) -> None:

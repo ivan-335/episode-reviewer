@@ -45,18 +45,21 @@ class Settings(BaseSettings):
     track_sim: float = 0.5
     char_cluster_dist: float = 0.55  # cosine distance cut for character clustering
     gray_band: tuple[float, float] = (0.15, 0.5)  # sim range: maybe same character, different face
+    gray_band_cross_scene: float = 1.01  # off: the 4b VLM confirms "different person" for any two characters (v7-v8 eval)
     face_drift_sim: float = 0.4
     face_morph_sim: float = 0.35  # min pairwise sim inside one track
 
     # --- appearance ---
     hair_sim: float = 0.6
     torso_sim: float = 0.55
+    skin_light_de: float = 15.0  # same character's face-centre Lab ΔE between nearby shots
     lighting_de: float = 14.0  # Lab ΔE of background mean across a same-scene cut
     pair_min_conf: float = 0.5
     scene_sim: float = 0.35  # DINOv2 sim across a cut below this (and no shared character) → new scene, no VLM call
 
     # --- visual ---
-    hand_min_px: int = 60
+    hand_min_px: int = 80  # in analysis-frame px (540 short side)
+    face_check_max_score: float = 0.75  # only faces the detector itself was unsure of go to the VLM grid
     hands_per_shot: int = 1
     glitch_z: float = 5.0
     glitch_max_frames: int = 6
@@ -64,7 +67,7 @@ class Settings(BaseSettings):
     ocr_min_conf: float = 0.6
     ocr_min_area: float = 0.002
     gibberish_ratio: float = 0.5
-    lipsync_min_corr: float = 0.35  # confident mouth↔voice correlation peak…
+    lipsync_min_corr: float = 0.6  # confident mouth↔voice correlation peak…
     lipsync_min_lag: float = 0.2  # …at an offset at least this large (s)
 
     # --- audio ---

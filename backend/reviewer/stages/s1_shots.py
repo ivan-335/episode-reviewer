@@ -5,13 +5,14 @@ then a cut is dropped if the frames just before/after it are near-identical in D
 has duplicated frames (diff 0 between real motion), which makes both detectors fire on plain motion.
 """
 
+import numpy as np
 from scenedetect import AdaptiveDetector, ContentDetector, detect
 
 from reviewer.config import settings
 from reviewer.media import images
 from reviewer.media.dino import embedder
 
-NAME, VERSION = "s1_shots", "2"
+NAME, VERSION = "s1_shots", "4"
 
 
 def run(ctx, out):
@@ -31,8 +32,10 @@ def run(ctx, out):
     dropped = []
     if cuts:
         embed = embedder()
-        E = embed([images.grab(ctx.video, t + d) for t in cuts for d in (-0.12, 0.08)]).reshape(len(cuts), 2, -1)
-        sims = (E[:, 0] * E[:, 1]).sum(1)
+        # a real cut differs both close to it (±0.1 s, rules out motion) and further away (±0.25 s, rules out a
+        # 2–4 frame glitch that only *looks* like a cut) → keep the more similar of the two pairs
+        E = embed([images.grab(ctx.video, t + d) for t in cuts for d in (-0.1, 0.1, -0.25, 0.25)]).reshape(len(cuts), 4, -1)
+        sims = np.maximum((E[:, 0] * E[:, 1]).sum(1), (E[:, 2] * E[:, 3]).sum(1))
         dropped = [round(t, 3) for t, s in zip(cuts, sims, strict=True) if s >= settings.cut_same_sim]
         cuts = [t for t, s in zip(cuts, sims, strict=True) if s < settings.cut_same_sim]
         del embed

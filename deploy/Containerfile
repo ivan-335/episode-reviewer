@@ -16,9 +16,9 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     REVIEWER_OLLAMA_URL=http://ollama:11434 REVIEWER_DEMO_MODE=true
 WORKDIR /app/backend
 COPY backend/pyproject.toml backend/uv.lock backend/.python-version ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
-RUN uv sync --frozen --no-dev && uv run --no-sync python -m reviewer.warmup
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev && uv run --no-sync python -m reviewer.warmup
 COPY --from=web /web/out /app/frontend
 RUN useradd -u 10001 -m app && mkdir -p /data && chown app /data
 # models are read-only at runtime; no network needed for them

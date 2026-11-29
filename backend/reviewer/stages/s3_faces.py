@@ -11,7 +11,7 @@ from reviewer.config import settings
 from reviewer.pipeline import to_json
 from reviewer.stages.s1_shots import shot_at
 
-NAME, VERSION = "s3_faces", "2"
+NAME, VERSION = "s3_faces", "3"
 
 
 def face_app():
@@ -22,6 +22,19 @@ def face_app():
                        providers=["CUDAExecutionProvider", "CPUExecutionProvider"])  # fmt: skip
     app.prepare(ctx_id=0, det_size=(640, 640))
     return app
+
+
+def detect_faces(app, img):
+    """Detect on the frame and on a 25%-padded copy: extreme close-ups cut by the frame edge (common in
+    microdramas) are only found with padding, small faces only without. Padded hits are added if new."""
+    faces = list(app.get(img))
+    p = int(0.25 * max(img.shape[:2]))
+    for f in app.get(cv2.copyMakeBorder(img, p, p, p, p, cv2.BORDER_CONSTANT, value=(0, 0, 0))):
+        f.bbox = f.bbox - p
+        f.kps = f.kps - p
+        if all(iou(f.bbox, g.bbox) < 0.3 for g in faces):
+            faces.append(f)
+    return faces
 
 
 def iou(a, b) -> float:
@@ -38,7 +51,7 @@ def run(ctx, out):
     for fi, path in enumerate(frames):
         t = fi / s0["frame_fps"]
         img = cv2.imread(str(path))
-        for f in app.get(img):
+        for f in detect_faces(app, img):
             x1, y1, x2, y2 = (float(v) for v in f.bbox)
             if min(x2 - x1, y2 - y1) < settings.face_min_px or f.det_score < settings.face_min_score:
                 continue

@@ -1,10 +1,10 @@
-"""S7: RapidOCR once per second on analysis frames (text regions + confidence)."""
+"""S7: RapidOCR twice per second on analysis frames (text regions + confidence)."""
 
 import cv2
 
 from reviewer.stages.s1_shots import shot_at
 
-NAME, VERSION = "s7_ocr", "1"
+NAME, VERSION = "s7_ocr", "2"
 
 
 def ocr_engine():
@@ -19,7 +19,7 @@ def run(ctx, out):
     fps = s0["frame_fps"]
     engine = ocr_engine()
     items = []
-    for fi in range(0, s0["frames"], max(1, int(fps))):
+    for fi in range(0, s0["frames"], max(1, int(fps / 2))):  # 2 Hz: short shots of signs are easy to miss at 1 Hz
         img = cv2.imread(str(frames_dir / f"{fi:05d}.jpg"))
         h, w = img.shape[:2]
         r = engine(img)
